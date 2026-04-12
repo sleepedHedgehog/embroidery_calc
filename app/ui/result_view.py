@@ -77,14 +77,19 @@ class VertexNumberLabel(QGraphicsTextItem):
         self.setDefaultTextColor(COLOR_VERTEX_TEXT)
         self.setZValue(6)
 
-        # Позиционируем слева или справа от вершины
         br = self.boundingRect()
-        offset = 3  # небольшой отступ от узла
-        
+        offset = 3
+
         if side == "right":
             self.setPos(x + offset, y - br.height() / 2)
         else:  # left
             self.setPos(x - br.width() - offset, y - br.height() / 2)
+
+    def bounds_in_scene(self):
+        """Возвращает QRectF элемента в координатах сцены."""
+        from PySide6.QtCore import QRectF
+        return QRectF(self.pos().x(), self.pos().y(),
+                      self.boundingRect().width(), self.boundingRect().height())
 
 
 class ResultScene(QGraphicsScene):
@@ -139,18 +144,56 @@ class ResultScene(QGraphicsScene):
 
     def _draw_vertex_numbers(self) -> None:
         """Рисует номера вершин рядом с узлами."""
-        # Определяем, с какой стороны рисовать номер
-        # Для этого смотрим направление движения: чередуем left/right
         for i, nv in enumerate(self._numbered_vertices):
             col, row = nv.vertex
             x = col * CELL_SIZE
             y = row * CELL_SIZE
-            
-            # Чередование: чётные справа, нечётные слева
+
             side = "right" if i % 2 == 0 else "left"
-            
+
             label = VertexNumberLabel(nv.number, x, y, side)
             self.addItem(label)
+
+        # Расширяем sceneRect чтобы вместить все метки
+        self._adjust_scene_rect()
+
+    def _adjust_scene_rect(self) -> None:
+        """Расширяет sceneRect чтобы все элементы были видны при экспорте."""
+        from PySide6.QtCore import QRectF
+
+        # Базовый rect — сетка
+        base_rect = QRectF(
+            0,
+            0,
+            self._schema.grid_cols * CELL_SIZE,
+            self._schema.grid_rows * CELL_SIZE,
+        )
+
+        # Собираем bounding rect всех элементов
+        all_items = self.items()
+        if not all_items:
+            self.setSceneRect(base_rect)
+            return
+
+        # Берём только номера вершин (они могут выходить за пределы сетки)
+        vertex_labels = [item for item in all_items if isinstance(item, VertexNumberLabel)]
+
+        if not vertex_labels:
+            self.setSceneRect(base_rect)
+            return
+
+        # Вычисляем границы всех номеров вершин
+        combined = vertex_labels[0].sceneBoundingRect()
+        for item in vertex_labels[1:]:
+            combined = combined.united(item.sceneBoundingRect())
+
+        # Отступ чтобы ничего не обрезалось
+        margin = 8
+        combined.adjust(-margin, -margin, margin, margin)
+
+        # Объединяем с базовой сеткой
+        final_rect = base_rect.united(combined)
+        self.setSceneRect(final_rect)
 
 
 class ResultView(QDialog):

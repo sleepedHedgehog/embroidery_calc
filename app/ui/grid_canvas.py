@@ -602,6 +602,8 @@ class GridView(QGraphicsView):
     Вид QGraphicsView с масштабированием колесом мыши и скроллингом.
     """
 
+    zoom_changed = Signal(float)  # Сигнал изменения масштаба (коэффициент)
+
     def __init__(
         self,
         scene: GridScene,
@@ -630,6 +632,7 @@ class GridView(QGraphicsView):
 
         self._zoom_factor = new_zoom
         self.scale(factor, factor)
+        self.zoom_changed.emit(self._zoom_factor)
 
     def contextMenuEvent(self, event) -> None:
         """Отключаем стандартное контекстное меню — ПКМ используется для удаления стежков."""
@@ -642,3 +645,34 @@ class GridView(QGraphicsView):
         # Обновить zoom_factor
         transform = self.transform()
         self._zoom_factor = transform.m11()
+        self.zoom_changed.emit(self._zoom_factor)
+
+    def zoom_in(self) -> None:
+        """Увеличить масштаб."""
+        factor = 1.25
+        new_zoom = self._zoom_factor * factor
+        if new_zoom <= self._max_zoom:
+            self._zoom_factor = new_zoom
+            self.scale(factor, factor)
+            self.zoom_changed.emit(self._zoom_factor)
+
+    def zoom_out(self) -> None:
+        """Уменьшить масштаб."""
+        factor = 1.0 / 1.25
+        new_zoom = self._zoom_factor * factor
+        if new_zoom >= self._min_zoom:
+            self._zoom_factor = new_zoom
+            self.scale(factor, factor)
+            self.zoom_changed.emit(self._zoom_factor)
+
+    def reset_zoom(self) -> None:
+        """Сбросить масштаб к 100%."""
+        reset_factor = 1.0 / self._zoom_factor
+        self._zoom_factor = 1.0
+        self.scale(reset_factor, reset_factor)
+        self.zoom_changed.emit(self._zoom_factor)
+
+    @property
+    def zoom_percent(self) -> float:
+        """Возвращает текущий масштаб в процентах."""
+        return self._zoom_factor * 100.0

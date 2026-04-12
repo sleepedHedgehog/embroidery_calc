@@ -14,6 +14,7 @@ MainWindow объединяет:
 
 import json
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QKeySequence, QUndoStack, QUndoCommand
 from PySide6.QtWidgets import (
     QDialog,
@@ -23,6 +24,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QDoubleSpinBox,
     QSpinBox,
     QStatusBar,
     QVBoxLayout,
@@ -214,6 +216,37 @@ class MainWindow(QMainWindow):
         calc_btn.clicked.connect(self._calculate_route)
         layout.addWidget(calc_btn)
 
+        layout.addSpacing(20)
+
+        # Панель управления масштабом
+        zoom_out_btn = QPushButton("➖")
+        zoom_out_btn.setToolTip("Уменьшить масштаб")
+        zoom_out_btn.setFixedSize(32, 32)
+        zoom_out_btn.clicked.connect(self._view.zoom_out)
+        layout.addWidget(zoom_out_btn)
+
+        self._zoom_label = QLabel("100%")
+        self._zoom_label.setMinimumWidth(60)
+        self._zoom_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self._zoom_label)
+
+        zoom_in_btn = QPushButton("➕")
+        zoom_in_btn.setToolTip("Увеличить масштаб")
+        zoom_in_btn.setFixedSize(32, 32)
+        zoom_in_btn.clicked.connect(self._view.zoom_in)
+        layout.addWidget(zoom_in_btn)
+
+        zoom_fit_btn = QPushButton("🔍 Вписать")
+        zoom_fit_btn.setToolTip("Вписать в экран")
+        zoom_fit_btn.clicked.connect(self._view.zoom_to_fit)
+        layout.addWidget(zoom_fit_btn)
+
+        zoom_reset_btn = QPushButton("1:1")
+        zoom_reset_btn.setToolTip("Сбросить масштаб (100%)")
+        zoom_reset_btn.setFixedSize(40, 32)
+        zoom_reset_btn.clicked.connect(self._view.reset_zoom)
+        layout.addWidget(zoom_reset_btn)
+
         layout.addStretch()
 
         # Кнопка «Новая схема»
@@ -281,6 +314,24 @@ class MainWindow(QMainWindow):
         # Меню «Вид»
         view_menu = menubar.addMenu("Вид")
 
+        zoom_in_action = QAction("Увеличить", self)
+        zoom_in_action.setShortcut(QKeySequence("Ctrl+="))
+        zoom_in_action.setShortcuts([QKeySequence("Ctrl+="), QKeySequence("Ctrl++")])
+        zoom_in_action.triggered.connect(self._view.zoom_in)
+        view_menu.addAction(zoom_in_action)
+
+        zoom_out_action = QAction("Уменьшить", self)
+        zoom_out_action.setShortcut(QKeySequence("Ctrl+-"))
+        zoom_out_action.triggered.connect(self._view.zoom_out)
+        view_menu.addAction(zoom_out_action)
+
+        zoom_reset_action = QAction("100%", self)
+        zoom_reset_action.setShortcut(QKeySequence("Ctrl+1"))
+        zoom_reset_action.triggered.connect(self._view.reset_zoom)
+        view_menu.addAction(zoom_reset_action)
+
+        view_menu.addSeparator()
+
         fit_action = QAction("Вписать в экран", self)
         fit_action.setShortcut(QKeySequence("Ctrl+0"))
         fit_action.triggered.connect(self._view.zoom_to_fit)
@@ -303,6 +354,7 @@ class MainWindow(QMainWindow):
         self._tool_panel.mode_changed.connect(self._on_mode_changed)
         self._scene.cursor_moved.connect(self._on_cursor_moved)
         self._scene.stitch_count_changed.connect(self._on_stitch_count_changed)
+        self._view.zoom_changed.connect(self._on_zoom_changed)
 
     def _on_mode_changed(self, mode: DrawMode) -> None:
         """Обработчик смены режима."""
@@ -322,6 +374,10 @@ class MainWindow(QMainWindow):
     def _on_stitch_count_changed(self, count: int) -> None:
         """Обработчик изменения количества стежков."""
         self._status_count_label.setText(f"Стежков: {count}")
+
+    def _on_zoom_changed(self, zoom: float) -> None:
+        """Обработчик изменения масштаба."""
+        self._zoom_label.setText(f"{zoom * 100:.0f}%")
 
     def _save_drawing(self) -> None:
         """Сохраняет рабочий холст в PNG."""

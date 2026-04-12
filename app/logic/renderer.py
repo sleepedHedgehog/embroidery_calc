@@ -2,7 +2,7 @@
 
 
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QImage, QPainter
 from PySide6.QtWidgets import QGraphicsScene
 
@@ -35,10 +35,13 @@ def render_schema_to_png(
 
     painter = QPainter(image)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    # Масштабируем для retina-качества
+    painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
     painter.scale(scale, scale)
-    painter.translate(-rect.topLeft())
-    scene.render(painter, source=rect)
+
+    # Явно указываем target (в координатах изображения) и source (в координатах сцены)
+    target = QRectF(0, 0, rect.width(), rect.height())
+    scene.render(painter, target=target, source=rect)
+
     painter.end()
 
     return image.save(filepath, "PNG")
