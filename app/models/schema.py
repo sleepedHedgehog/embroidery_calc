@@ -121,6 +121,28 @@ class EmbroiderySchema:
                 added.append(s)
         return added
 
+    def remove_cell_all_sides(self, col: int, row: int) -> list[Stitch]:
+        """
+        Удаляет все 4 ребра клетки (col, row).
+        Клетка ограничена узлами (col,row), (col+1,row), (col,row+1), (col+1,row+1).
+
+        :param col: колонка клетки (0-based)
+        :param row: строка клетки (0-based)
+        :return: список удалённых стежков
+        """
+        removed = []
+        edges: list[tuple[Node, Node, StitchType]] = [
+            ((col, row), (col + 1, row), "H"),       # верхнее ребро
+            ((col, row + 1), (col + 1, row + 1), "H"),  # нижнее ребро
+            ((col, row), (col, row + 1), "V"),        # левое ребро
+            ((col + 1, row), (col + 1, row + 1), "V"),  # правое ребро
+        ]
+        for start, end, stype in edges:
+            s = Stitch(start=start, end=end, stitch_type=stype)
+            if self.remove_stitch(s):
+                removed.append(s)
+        return removed
+
     def to_dict(self) -> dict:
         """Сериализация схемы в словарь для сохранения проекта."""
         return {

@@ -471,6 +471,22 @@ class GridScene(QGraphicsScene):
         if added:
             self.stitch_count_changed.emit(self._schema.stitch_count)
 
+    def _handle_remove_cell_at(self, pos: QPointF) -> None:
+        """Обрабатывает удаление всех 4 рёбер клетки."""
+        cell = self._get_cell_at(pos)
+        if not cell:
+            return
+        col, row = cell
+        removed = self._schema.remove_cell_all_sides(col, row)
+        for stitch in removed:
+            key = stitch.as_frozenset()
+            item = self._stitch_items.pop(key, None)
+            if item:
+                self.removeItem(item)
+            self.stitch_removed.emit(stitch)
+        if removed:
+            self.stitch_count_changed.emit(self._schema.stitch_count)
+
     def _handle_set_start_at(self, pos: QPointF) -> None:
         """Обрабатывает установку начального узла."""
         node = self._get_nearest_node(pos)
@@ -503,8 +519,11 @@ class GridScene(QGraphicsScene):
         elif btn == Qt.MouseButton.RightButton:
             self._right_pressed = True
             self._last_drawn_key = None
-            # ПКМ всегда удаляет стежки (независимо от режима)
-            self._handle_erase_at(pos)
+            # ПКМ: в режиме "4 стороны" удаляет все 4 ребра, в остальных — один стежок
+            if self._draw_mode == DrawMode.FILL_CELL:
+                self._handle_remove_cell_at(pos)
+            else:
+                self._handle_erase_at(pos)
             # Предотвратить появление контекстного меню
             event.accept()
 
@@ -521,19 +540,22 @@ class GridScene(QGraphicsScene):
         if cell:
             self.cursor_moved.emit(cell[0], cell[1])
 
-        # Удаление стежков при зажатой ПКМ (работает во всех режимах)
+        # Удаление стежков при зажатой ПКМ
         if self._right_pressed:
-            self._handle_erase_at(pos)
-            # Показать кандидата для удаления
-            if cell:
-                col, row = cell
-                stitch = _detect_stitch(pos.x(), pos.y(), col, row)
-                if stitch:
-                    self._show_erase_candidate(stitch)
+            if self._draw_mode == DrawMode.FILL_CELL:
+                self._handle_remove_cell_at(pos)
+            else:
+                self._handle_erase_at(pos)
+                # Показать кандидата для удаления
+                if cell:
+                    col, row = cell
+                    stitch = _detect_stitch(pos.x(), pos.y(), col, row)
+                    if stitch:
+                        self._show_erase_candidate(stitch)
+                    else:
+                        self._clear_erase_candidate()
                 else:
                     self._clear_erase_candidate()
-            else:
-                self._clear_erase_candidate()
             super().mouseMoveEvent(event)
             return
 
